@@ -1,0 +1,482 @@
+﻿from datetime import datetime
+from pathlib import Path
+
+import joblib
+import matplotlib
+import numpy as np
+from PIL import Image
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
+
+# Backend non-GUI agar aman dijalankan di server Flask
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+CLASSES = ["lele", "pari", "kakap", "tongkol", "bukan_ikan"]
+
+CLASS_LABELS = {
+    "lele": "Ikan Lele",
+    "pari": "Ikan Pari",
+    "kakap": "Ikan Kakap",
+    "tongkol": "Ikan Tongkol", "bukan_ikan": "Bukan Ikan",
+}
+
+ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+
+
+def extract_features(image_source):
+    """
+    Mengekstrak 116 fitur visual dari gambar ikan:
+    1. Rasio aspek gambar asli (1 fitur)
+    2. Statistik warna RGB: mean & std (6 fitur)
+    3. Histogram warna RGB: 8 bin x 3 kanal (24 fitur)
+    4. Statistik warna HSV: mean & std (6 fitur)
+    5. Histogram warna HSV: 8 bin x 3 kanal (24 fitur)
+    6. Fitur tekstur & gradien tepi grayscale (7 fitur)
+    7. Rata-rata warna RGB pada grid spasial 4x4 (48 fitur)
+    """
+    img = Image.open(image_source).convert("RGB")
+    orig_w, orig_h = img.size
+    aspect_ratio = orig_w / max(orig_h, 1)
+
+    img_resized = img.resize((128, 128), Image.Resampling.BILINEAR)
+    rgb_uint8 = np.asarray(img_resized, dtype=np.uint8)
+    rgb_norm = rgb_uint8.astype(np.float32) / 255.0
+
+    # 1. Statistik RGB
+    rgb_mean = rgb_norm.mean(axis=(0, 1))
+    rgb_std = rgb_norm.std(axis=(0, 1))
+
+    # 2. Histogram RGB (8 bin per kanal)
+    rgb_hist = []
+    total_pixels = float(128 * 128)
+    for c in range(3):
+        hist, _ = np.histogram(rgb_uint8[:, :, c], bins=8, range=(0, 256))
+        rgb_hist.extend((hist / total_pixels).tolist())
+
+    # 3. Statistik & Histogram HSV
+    hsv_uint8 = np.asarray(img_resized.convert("HSV"), dtype=np.uint8)
+    hsv_norm = hsv_uint8.astype(np.float32) / 255.0
+    hsv_mean = hsv_norm.mean(axis=(0, 1))
+    hsv_std = hsv_norm.std(axis=(0, 1))
+
+    hsv_hist = []
+    for c in range(3):
+        hist, _ = np.histogram(hsv_uint8[:, :, c], bins=8, range=(0, 256))
+        hsv_hist.extend((hist / total_pixels).tolist())
+
+    # 4. Fitur Tekstur & Tepi (Gradien Grayscale)
+    gray = rgb_norm.mean(axis=2)
+    gx = np.abs(np.diff(gray, axis=1))
+    gy = np.abs(np.diff(gray, axis=0))
+    edge_density = float((np.mean(gx > 0.08) + np.mean(gy > 0.08)) / 2.0)
+
+    texture_feats = np.array(
+        [
+            gray.mean(),
+            gray.std(),
+            gx.mean(),
+            gx.std(),
+            gy.mean(),
+            gy.std(),
+            edge_density,
+        ],
+        dtype=np.float32,
+    )
+
+    # 5. Grid Spasial 4x4
+    grid = rgb_norm.reshape(4, 32, 4, 32, 3).mean(axis=(1, 3)).flatten()
+
+    features = np.concatenate(
+        [
+            np.array([aspect_ratio], dtype=np.float32),
+            rgb_mean,
+            rgb_std,
+            np.array(rgb_hist, dtype=np.float32),
+            hsv_mean,
+            hsv_std,
+            np.array(hsv_hist, dtype=np.float32),
+            texture_feats,
+            grid,
+        ]
+    )
+
+    summary = {
+        "dimensi_asli": f"{orig_w} x {orig_h} px",
+        "rasio_aspek": round(float(aspect_ratio), 2),
+        "rata_rata_rgb": [
+            int(round(rgb_mean[0] * 255)),
+            int(round(rgb_mean[1] * 255)),
+            int(round(rgb_mean[2] * 255)),
+        ],
+        "kecerahan_persen": round(float(gray.mean() * 100), 1),
+        "kepadatan_tepi_persen": round(float(edge_density * 100), 1),
+        "jumlah_fitur": int(features.shape[0]),
+    }
+
+    return features, summary
+
+
+class FishClassifier:
+    def __init__(self, base_dir=None):
+        self.base_dir = Path(base_dir) if base_dir else Path(__file__).resolve().parent
+        self.dataset_dir = self.base_dir / "dataset"
+        self.model_dir = self.base_dir / "models"
+        self.static_dir = self.base_dir / "static"
+        self.model_path = self.model_dir / "fish_models.pkl"
+        self.chart_path = self.static_dir / "evaluasi.png"
+
+        # Buat folder secara otomatis jika belum ada
+        self.model_dir.mkdir(parents=True, exist_ok=True)
+        self.static_dir.mkdir(parents=True, exist_ok=True)
+        for cls in CLASSES:
+            (self.dataset_dir / cls).mkdir(parents=True, exist_ok=True)
+
+        self.dt_model = None
+        self.knn_model = None
+        self.metadata = None
+        self._load_saved_model()
+
+    def _load_saved_model(self):
+        if self.model_path.exists():
+            try:
+                bundle = joblib.load(self.model_path)
+                self.dt_model = bundle.get("dt_model")
+                self.knn_model = bundle.get("knn_model")
+                self.metadata = bundle.get("metadata")
+            except Exception:
+                self.dt_model = None
+                self.knn_model = None
+                self.metadata = None
+
+    def get_dataset_counts(self):
+        counts = {}
+        for cls in CLASSES:
+            cls_dir = self.dataset_dir / cls
+            if not cls_dir.exists():
+                counts[cls] = 0
+                continue
+            files = [
+                f
+                for f in cls_dir.iterdir()
+                if f.is_file() and f.suffix.lower() in ALLOWED_EXTS
+            ]
+            counts[cls] = len(files)
+        return counts
+
+    def get_status(self):
+        counts = self.get_dataset_counts()
+        return {
+            "classes": CLASSES,
+            "class_labels": CLASS_LABELS,
+            "dataset_counts": counts,
+            "total_images": sum(counts.values()),
+            "is_trained": self.dt_model is not None and self.knn_model is not None,
+            "has_chart": self.chart_path.exists(),
+            "metadata": self.metadata,
+        }
+
+    def _load_dataset(self):
+        X, y = [], []
+        skipped = 0
+        valid_per_class = {cls: 0 for cls in CLASSES}
+
+        for cls in CLASSES:
+            cls_dir = self.dataset_dir / cls
+            if not cls_dir.exists():
+                continue
+            for file_path in sorted(cls_dir.iterdir()):
+                if file_path.is_file() and file_path.suffix.lower() in ALLOWED_EXTS:
+                    try:
+                        feats, _ = extract_features(file_path)
+                        X.append(feats)
+                        y.append(cls)
+                        valid_per_class[cls] += 1
+                    except Exception:
+                        skipped += 1
+
+        return np.array(X, dtype=np.float32), np.array(y), skipped, valid_per_class
+
+    def _evaluate_model(self, model, X_test, y_test):
+        y_pred = model.predict(X_test)
+        acc = accuracy_score(y_test, y_pred)
+        prec = precision_score(y_test, y_pred, average="weighted", zero_division=0)
+        rec = recall_score(y_test, y_pred, average="weighted", zero_division=0)
+        f1 = f1_score(y_test, y_pred, average="weighted", zero_division=0)
+        cm = confusion_matrix(y_test, y_pred, labels=CLASSES)
+        report_dict = classification_report(
+            y_test, y_pred, labels=CLASSES, output_dict=True, zero_division=0
+        )
+
+        per_class = []
+        for cls in CLASSES:
+            c_info = report_dict.get(cls, {})
+            per_class.append(
+                {
+                    "class": cls,
+                    "label": CLASS_LABELS[cls],
+                    "precision": round(float(c_info.get("precision", 0.0)) * 100, 2),
+                    "recall": round(float(c_info.get("recall", 0.0)) * 100, 2),
+                    "f1_score": round(float(c_info.get("f1-score", 0.0)) * 100, 2),
+                    "support": int(c_info.get("support", 0)),
+                }
+            )
+
+        return {
+            "accuracy": round(float(acc) * 100, 2),
+            "precision": round(float(prec) * 100, 2),
+            "recall": round(float(rec) * 100, 2),
+            "f1_score": round(float(f1) * 100, 2),
+            "confusion_matrix": cm.tolist(),
+            "per_class": per_class,
+        }
+
+    def _generate_evaluation_chart(self, dt_eval, knn_eval, k_used, max_depth):
+        fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+        fig.patch.set_facecolor("#ffffff")
+
+        # 1. Grafik Batang Perbandingan Metrik
+        metrics_names = ["Akurasi", "Precision", "Recall", "F1-Score"]
+        dt_vals = [
+            dt_eval["accuracy"],
+            dt_eval["precision"],
+            dt_eval["recall"],
+            dt_eval["f1_score"],
+        ]
+        knn_vals = [
+            knn_eval["accuracy"],
+            knn_eval["precision"],
+            knn_eval["recall"],
+            knn_eval["f1_score"],
+        ]
+
+        x = np.arange(len(metrics_names))
+        width = 0.35
+
+        bars1 = axes[0].bar(
+            x - width / 2, dt_vals, width, label="Decision Tree", color="#2563eb"
+        )
+        bars2 = axes[0].bar(
+            x + width / 2, knn_vals, width, label=f"KNN (k={k_used})", color="#0d9488"
+        )
+        axes[0].set_ylim(0, 112)
+        axes[0].set_ylabel("Skor (%)")
+        axes[0].set_title("Perbandingan Performa Model")
+        axes[0].set_xticks(x)
+        axes[0].set_xticklabels(metrics_names)
+        axes[0].legend(loc="lower right")
+        axes[0].grid(axis="y", linestyle="--", alpha=0.4)
+
+        for bars in (bars1, bars2):
+            for bar in bars:
+                h = bar.get_height()
+                axes[0].annotate(
+                    f"{h:.1f}%",
+                    xy=(bar.get_x() + bar.get_width() / 2, h),
+                    xytext=(0, 3),
+                    textcoords="offset points",
+                    ha="center",
+                    va="bottom",
+                    fontsize=8,
+                )
+
+        # 2 & 3. Confusion Matrix Decision Tree dan KNN
+        labels_short = [c.replace("_", " ").capitalize() for c in CLASSES]
+        cm_configs = [
+            (
+                axes[1],
+                np.array(dt_eval["confusion_matrix"]),
+                f"Confusion Matrix - Decision Tree\n(max_depth={max_depth if max_depth else 'None'})",
+                "Blues",
+            ),
+            (
+                axes[2],
+                np.array(knn_eval["confusion_matrix"]),
+                f"Confusion Matrix - KNN\n(k={k_used})",
+                "Greens",
+            ),
+        ]
+
+        for ax, cm, title, cmap in cm_configs:
+            ax.imshow(cm, interpolation="nearest", cmap=cmap)
+            ax.set_title(title, fontsize=10)
+            ax.set_xticks(np.arange(len(labels_short)))
+            ax.set_yticks(np.arange(len(labels_short)))
+            ax.set_xticklabels(labels_short, rotation=25)
+            ax.set_yticklabels(labels_short)
+            ax.set_xlabel("Prediksi")
+            ax.set_ylabel("Aktual")
+
+            thresh = cm.max() / 2.0 if cm.max() > 0 else 0.5
+            for i in range(cm.shape[0]):
+                for j in range(cm.shape[1]):
+                    ax.text(
+                        j,
+                        i,
+                        str(cm[i, j]),
+                        ha="center",
+                        va="center",
+                        color="white" if cm[i, j] > thresh else "black",
+                        fontweight="bold",
+                    )
+
+        plt.tight_layout()
+        plt.savefig(self.chart_path, dpi=150, bbox_inches="tight")
+        plt.close(fig)
+
+    def train(self, k_neighbors=5, max_depth=None, test_size=0.2):
+        counts = self.get_dataset_counts()
+        kurang = [cls for cls, cnt in counts.items() if cnt < 2]
+        if kurang:
+            daftar = ", ".join([f"dataset/{c} ({counts[c]} gambar)" for c in kurang])
+            raise ValueError(
+                f"Minimal butuh 2 gambar per kelas untuk training & testing. "
+                f"Folder yang masih kurang: {daftar}."
+            )
+
+        X, y, skipped, valid_per_class = self._load_dataset()
+        kurang_valid = [cls for cls, cnt in valid_per_class.items() if cnt < 2]
+        if kurang_valid:
+            daftar = ", ".join(
+                [f"dataset/{c} ({valid_per_class[c]} gambar valid)" for c in kurang_valid]
+            )
+            raise ValueError(
+                f"Sebagian file rusak/tidak bisa dibaca. Minimal 2 gambar valid per kelas. "
+                f"Folder yang kurang: {daftar}."
+            )
+
+        total_samples = len(y)
+
+        test_size = float(test_size)
+        if not (0.1 <= test_size <= 0.5):
+            test_size = 0.2
+
+        n_test = int(round(total_samples * test_size))
+        use_stratify = n_test >= len(CLASSES) and (total_samples - n_test) >= len(
+            CLASSES
+        )
+
+        if use_stratify:
+            X_train, X_test, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=42, stratify=y
+            )
+        else:
+            X_train, X_test, y_train, y_test = train_test_split(
+                X, y, test_size=max(len(CLASSES), n_test), random_state=42
+            )
+
+        # 1. Latih Decision Tree
+        dt_model = DecisionTreeClassifier(
+            criterion="gini", min_samples_leaf=8,
+            max_depth=max_depth if max_depth else 4,
+            random_state=42,
+        )
+        dt_model.fit(X_train, y_train)
+
+        # 2. Latih K-Nearest Neighbor (KNN) + StandardScaler
+        k_used = max(1, min(int(k_neighbors), len(X_train)))
+        knn_model = Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                (
+                    "knn",
+                    KNeighborsClassifier(
+                        n_neighbors=k_used, weights="distance", metric="euclidean"
+                    ),
+                ),
+            ]
+        )
+        knn_model.fit(X_train, y_train)
+
+        # Evaluasi kedua model pada data uji
+        dt_eval = self._evaluate_model(dt_model, X_test, y_test)
+        knn_eval = self._evaluate_model(knn_model, X_test, y_test)
+
+        if knn_eval["accuracy"] > dt_eval["accuracy"]:
+            best_model = "K-Nearest Neighbor (KNN)"
+        elif dt_eval["accuracy"] > knn_eval["accuracy"]:
+            best_model = "Decision Tree"
+        elif knn_eval["f1_score"] >= dt_eval["f1_score"]:
+            best_model = "K-Nearest Neighbor (KNN) (Seimbang)"
+        else:
+            best_model = "Decision Tree (Seimbang)"
+
+        self._generate_evaluation_chart(dt_eval, knn_eval, k_used, max_depth)
+
+        metadata = {
+            "trained_at": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+            "total_samples": int(total_samples),
+            "train_samples": int(len(X_train)),
+            "test_samples": int(len(X_test)),
+            "skipped_files": int(skipped),
+            "feature_count": int(X.shape[1]),
+            "params": {
+                "k_neighbors": k_used,
+                "max_depth": max_depth,
+                "test_size": test_size,
+            },
+            "best_model": best_model,
+            "decision_tree": dt_eval,
+            "knn": knn_eval,
+        }
+
+        self.dt_model = dt_model
+        self.knn_model = knn_model
+        self.metadata = metadata
+
+        joblib.dump(
+            {
+                "dt_model": self.dt_model,
+                "knn_model": self.knn_model,
+                "metadata": self.metadata,
+            },
+            self.model_path,
+        )
+
+        return metadata
+
+    def _format_prediction(self, model, features_2d):
+        pred_cls = str(model.predict(features_2d)[0])
+        proba_raw = model.predict_proba(features_2d)[0]
+        model_classes = [str(c) for c in model.classes_]
+
+        probs = {cls: 0.0 for cls in CLASSES}
+        for cls_name, p in zip(model_classes, proba_raw):
+            probs[cls_name] = round(float(p) * 100, 2)
+
+        return {
+            "predicted_class": pred_cls,
+            "predicted_label": CLASS_LABELS.get(pred_cls, pred_cls),
+            "confidence": probs.get(pred_cls, 0.0),
+            "probabilities": probs,
+        }
+
+    def predict(self, image_source):
+        if self.dt_model is None or self.knn_model is None:
+            raise ValueError(
+                "Model belum dilatih. Silakan klik tombol 'Latih Model (Decision Tree & KNN)' terlebih dahulu."
+            )
+
+        feats, summary = extract_features(image_source)
+        feats_2d = feats.reshape(1, -1)
+
+        dt_res = self._format_prediction(self.dt_model, feats_2d)
+        knn_res = self._format_prediction(self.knn_model, feats_2d)
+
+        return {
+            "decision_tree": dt_res,
+            "knn": knn_res,
+            "sepakat": dt_res["predicted_class"] == knn_res["predicted_class"],
+            "visual_summary": summary,
+        }

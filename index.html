@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klasifikasi Ikan - Kelompok 1 Kijang 01 | FTTK UMRAH</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --navy: #162a45;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --teal: #0f766e;
+      --border: #dce3ec;
+      --danger: #dc2626;
+      --success: #15803d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 44px;
+    }
+    header {
+      background: var(--navy);
+      color: #ffffff;
+      padding: 22px 20px;
+      margin-bottom: 22px;
+      border-bottom: 3px solid #2563eb;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+    .sub-tag {
+      display: inline-block;
+      font-size: 12px;
+      color: #bfdbfe;
+      letter-spacing: 0.2px;
+      margin-bottom: 6px;
+    }
+    header h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+    header p { color: #cbd5e1; font-size: 13.5px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 18px;
+    }
+    .grid-5 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      font-size: 16.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .stat-box .label { font-size: 12px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .stat-box .value { font-size: 22px; font-weight: 700; color: var(--navy); margin-top: 2px; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input[type="number"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--blue-dark); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-muted { background: #475569; }
+    .btn-muted:hover { background: #334155; }
+    .btn-light { background: #e2e8f0; color: #1e293b; }
+    .btn-light:hover { background: #cbd5e1; }
+    .btn-secondary {
+      background: var(--teal);
+      text-decoration: none;
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-block;
+    }
+
+    .alert {
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      margin-top: 12px;
+      display: none;
+    }
+    .alert.error { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; display: block; }
+    .alert.success { background: #f0fdf4; color: var(--success); border: 1px solid #bbf7d0; display: block; }
+
+    .upload-area {
+      border: 2px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 18px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .upload-area.dragover, .upload-area:hover {
+      border-color: var(--blue);
+      background: #eff6ff;
+    }
+    .crop-wrap {
+      display: none;
+      margin-bottom: 12px;
+      text-align: center;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    #cropCanvas {
+      max-width: 100%;
+      max-height: 290px;
+      border-radius: 4px;
+      cursor: crosshair;
+      display: block;
+      margin: 0 auto;
+    }
+    .crop-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .camera-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    #webcamVideo {
+      width: 100%;
+      max-height: 260px;
+      border-radius: 6px;
+      background: #0f172a;
+    }
+
+    .model-result {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+    .model-result h3 { font-size: 14.5px; margin-bottom: 6px; color: #334155; }
+    .pred-main { font-size: 21px; font-weight: 700; margin-bottom: 10px; }
+    .dt-color { color: var(--blue); }
+    .knn-color { color: var(--teal); }
+    .bar-wrap { margin-bottom: 7px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 2px; }
+    .bar-bg { background: #e2e8f0; height: 8px; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border: 1px solid var(--border); padding: 8px; text-align: center; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .chart-img {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-top: 14px;
+    }
+    .small-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+    .pill {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .pill-ok { background: #dcfce7; color: #166534; }
+    .pill-warn { background: #fef3c7; color: #92400e; }
+    code {
+      background: #eef2f7;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="sub-tag">Kecerdasan Buatan • Teknik Informatika FTTK UMRAH • Supervised Learning</div>
+      <h1>Sistem Klasifikasi Citra 4 Jenis Ikan (Decision Tree &amp; KNN)</h1>
+      <p>
+        <strong>Kelompok 1 (Kijang 01):</strong> Muhammad Iqbal, Mohammad Pandu Wirahman,
+        Fery Febrian, Mohd Athalla Pria Riyadi, M. Alfin Faris Adz Dzikkri
+      </p>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>
+        <span>1. Status Dataset &amp; Pelatihan Model</span>
+        <span id="modelStatusPill" class="pill pill-warn">Belum Dilatih</span>
+      </h2>
+      <p class="small-note">
+        Dataset tersimpan pada folder <code>dataset/lele</code>, <code>dataset/pari</code>,
+        <code>dataset/kakap</code>, <code>dataset/tongkol</code>, dan <code>dataset/bukan_ikan</code>.
+      </p>
+
+      <div class="grid-5" id="datasetCounts">
+        <div class="stat-box"><div class="label">Ikan Lele</div><div class="value" id="cnt-lele">0</div></div>
+        <div class="stat-box"><div class="label">Ikan Pari</div><div class="value" id="cnt-pari">0</div></div>
+        <div class="stat-box"><div class="label">Ikan Kakap</div><div class="value" id="cnt-kakap">0</div></div>
+        <div class="stat-box"><div class="label">Ikan Tongkol</div><div class="value" id="cnt-tongkol">0</div></div>
+        <div class="stat-box"><div class="label">Bukan Ikan</div><div class="value" id="cnt-bukan_ikan">0</div></div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="kNeighbors">Nilai K pada KNN</label>
+          <input type="number" id="kNeighbors" value="5" min="1" max="25" />
+        </div>
+        <div>
+          <label for="maxDepth">Max Depth Decision Tree (kosong = 8)</label>
+          <input type="number" id="maxDepth" value="8" placeholder="Contoh: 8" min="1" max="50" />
+        </div>
+        <div>
+          <label for="testSize">Proporsi Data Uji (Test Split)</label>
+          <select id="testSize">
+            <option value="0.2" selected>20% Uji / 80% Latih</option>
+            <option value="0.25">25% Uji / 75% Latih</option>
+            <option value="0.3">30% Uji / 70% Latih</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnTrain" onclick="trainModel()">Latih Model (Decision Tree &amp; KNN)</button>
+        <button type="button" class="btn-muted" onclick="loadStatus()">Refresh Dataset</button>
+      </div>
+      <div id="trainAlert" class="alert"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>2. Simulasi Klasifikasi Gambar Ikan</span></h2>
+      <div class="grid-2">
+        <div>
+          <div id="uploadDropZone" class="upload-area" onclick="document.getElementById('fileInput').click()">
+            <p><strong>Klik atau tarik gambar ikan ke area ini</strong></p>
+            <p class="small-note">Format: JPG, JPEG, PNG, WEBP (Maks. 10 MB)</p>
+            <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
+          </div>
+
+          <div id="cropWrap" class="crop-wrap">
+            <canvas id="cropCanvas"></canvas>
+            <div class="crop-bar">
+              <span id="cropHint">Opsional: seret kotak pada gambar untuk fokus ke 1 ekor ikan.</span>
+              <button type="button" class="btn-light" style="padding:4px 10px; font-size:12px;" onclick="resetCropBox()">Reset Area</button>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button id="btnPredict" onclick="predictImage()" style="flex:1;">Prediksi dengan Decision Tree &amp; KNN</button>
+            <button type="button" class="btn-muted" onclick="toggleWebcam()">Kamera</button>
+          </div>
+
+          <div id="cameraBox" class="camera-box">
+            <video id="webcamVideo" autoplay playsinline></video>
+            <div class="btn-row" style="justify-content:center; margin-top:8px;">
+              <button type="button" style="background:#15803d;" onclick="captureWebcamPhoto()">Ambil Foto</button>
+              <button type="button" class="btn-muted" onclick="toggleWebcam()">Tutup</button>
+            </div>
+          </div>
+
+          <div id="predictAlert" class="alert"></div>
+
+          <div id="visualSummaryBox" style="margin-top:12px; display:none;" class="stat-box">
+            <div class="label" id="visualSummaryTitle" style="margin-bottom:6px;">Ringkasan Ekstraksi Fitur</div>
+            <div id="visualSummaryText" style="font-size:13px; text-align:left; line-height:1.6;"></div>
+          </div>
+        </div>
+
+        <div id="predictionResults" style="display:none;">
+          <div id="agreementBadge" style="margin-bottom:12px;"></div>
+          <div class="model-result" style="margin-bottom:12px;">
+            <h3>Hasil Decision Tree</h3>
+            <div class="pred-main dt-color" id="dtPredLabel">-</div>
+            <div id="dtBars"></div>
+          </div>
+          <div class="model-result">
+            <h3>Hasil K-Nearest Neighbor (KNN)</h3>
+            <div class="pred-main knn-color" id="knnPredLabel">-</div>
+            <div id="knnBars"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>3. Riwayat Pengujian Sesi Ini</span>
+        <button type="button" class="btn-light" style="padding:5px 11px; font-size:12px;" onclick="clearDemoLog()">Bersihkan Log</button>
+      </h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Gambar Uji</th>
+              <th>Decision Tree</th>
+              <th>K-Nearest Neighbor (KNN)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="demoLogBody">
+            <tr id="demoLogEmpty">
+              <td colspan="5" style="color:#64748b;">Belum ada pengujian pada sesi ini.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="evalSection" style="display:none;">
+      <h2>
+        <span>4. Evaluasi &amp; Perbandingan Model</span>
+        <a id="downloadChartBtn" href="/static/evaluasi.png" download="grafik_evaluasi_kijang01.png" class="btn-secondary">
+          Unduh Grafik (PNG)
+        </a>
+      </h2>
+
+      <p id="evalSummary" style="font-size:13.5px; margin-bottom:12px;"></p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Algoritma</th>
+            <th>Akurasi Uji (%)</th>
+            <th>CV 5-Fold (%)</th>
+            <th>Precision (%)</th>
+            <th>Recall (%)</th>
+            <th>F1-Score (%)</th>
+          </tr>
+        </thead>
+        <tbody id="comparisonTableBody"></tbody>
+      </table>
+
+      <div class="grid-2" style="margin-top:16px;">
+        <div>
+          <h3 style="font-size:14.5px;">Laporan Per Kelas — Decision Tree</h3>
+          <table>
+            <thead>
+              <tr><th>Kelas</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Data Uji</th></tr>
+            </thead>
+            <tbody id="dtPerClassBody"></tbody>
+          </table>
+        </div>
+        <div>
+          <h3 style="font-size:14.5px;">Laporan Per Kelas — KNN</h3>
+          <table>
+            <thead>
+              <tr><th>Kelas</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Data Uji</th></tr>
+            </thead>
+            <tbody id="knnPerClassBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <img id="evalChartImg" class="chart-img" alt="Grafik Evaluasi Model" />
+    </div>
+  </div>
+
+  <script>
+    const CLASS_LABELS = {
+      lele: "Ikan Lele",
+      pari: "Ikan Pari",
+      kakap: "Ikan Kakap",
+      tongkol: "Ikan Tongkol",
+      bukan_ikan: "Bukan Ikan"
+    };
+
+    let selectedFile = null;
+    let loadedImageObj = null;
+    let previewDataUrl = "";
+    let cropBox = null; // [x1, y1, x2, y2] normalized 0..1
+    let isDragging = false;
+    let dragStart = null;
+    let demoTestCounter = 0;
+    let webcamStream = null;
+
+    function showAlert(id, type, message) {
+      const el = document.getElementById(id);
+      el.className = "alert " + type;
+      el.textContent = message;
+    }
+
+    function clearAlert(id) {
+      const el = document.getElementById(id);
+      el.className = "alert";
+      el.textContent = "";
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const json = await res.json();
+        if (json.status !== "success") return;
+
+        const data = json.data;
+        for (const cls of ["lele", "pari", "kakap", "tongkol", "bukan_ikan"]) {
+          document.getElementById("cnt-" + cls).textContent = data.dataset_counts[cls] ?? 0;
+        }
+
+        const pill = document.getElementById("modelStatusPill");
+        if (data.is_trained && data.metadata) {
+          pill.textContent = "Model Siap • " + data.metadata.trained_at;
+          pill.className = "pill pill-ok";
+          renderEvaluation(data.metadata);
+        } else {
+          pill.textContent = "Belum Dilatih";
+          pill.className = "pill pill-warn";
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function trainModel() {
+      clearAlert("trainAlert");
+      const btn = document.getElementById("btnTrain");
+      btn.disabled = true;
+      btn.textContent = "Melatih Model...";
+
+      try {
+        const payload = {
+          k_neighbors: document.getElementById("kNeighbors").value,
+          max_depth: document.getElementById("maxDepth").value,
+          test_size: document.getElementById("testSize").value
+        };
+
+        const res = await fetch("/api/train", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+
+        if (!res.ok || json.status !== "success") {
+          showAlert("trainAlert", "error", json.message || "Training gagal.");
+          return;
+        }
+
+        showAlert(
+          "trainAlert",
+          "success",
+          `Pelatihan selesai (${json.data.total_samples} gambar: ${json.data.train_samples} latih, ${json.data.test_samples} uji). Model terbaik: ${json.data.best_model}.`
+        );
+        renderEvaluation(json.data);
+        loadStatus();
+      } catch (err) {
+        showAlert("trainAlert", "error", "Gagal menghubungi server: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Latih Model (Decision Tree & KNN)";
+      }
+    }
+
+    function renderEvaluation(meta) {
+      document.getElementById("evalSection").style.display = "block";
+      document.getElementById("evalSummary").innerHTML =
+        `Total Dataset: <strong>${meta.total_samples}</strong> gambar ` +
+        `(Latih: <strong>${meta.train_samples}</strong>, Uji: <strong>${meta.test_samples}</strong>) • ` +
+        `Dimensi Fitur: <strong>${meta.feature_count}</strong> • ` +
+        `Model Terbaik: <strong style="color:#15803d;">${meta.best_model}</strong>`;
+
+      const dt = meta.decision_tree;
+      const knn = meta.knn;
+      const dtCv = dt.cv_accuracy !== undefined ? `${dt.cv_accuracy}%` : "-";
+      const knnCv = knn.cv_accuracy !== undefined ? `${knn.cv_accuracy}%` : "-";
+
+      document.getElementById("comparisonTableBody").innerHTML = `
+        <tr>
+          <td><strong>Decision Tree</strong> (max_depth=${meta.params.max_depth ?? "8"})</td>
+          <td><strong>${dt.accuracy}%</strong></td>
+          <td>${dtCv}</td>
+          <td>${dt.precision}%</td>
+          <td>${dt.recall}%</td>
+          <td>${dt.f1_score}%</td>
+        </tr>
+        <tr>
+          <td><strong>K-Nearest Neighbor (KNN)</strong> (k=${meta.params.k_neighbors})</td>
+          <td><strong>${knn.accuracy}%</strong></td>
+          <td>${knnCv}</td>
+          <td>${knn.precision}%</td>
+          <td>${knn.recall}%</td>
+          <td>${knn.f1_score}%</td>
+        </tr>
+      `;
+
+      const buildRows = (list) =>
+        list.map((r) => `
+          <tr>
+            <td>${r.label}</td>
+            <td>${r.precision}%</td>
+            <td>${r.recall}%</td>
+            <td>${r.f1_score}%</td>
+            <td>${r.support}</td>
+          </tr>
+        `).join("");
+
+      document.getElementById("dtPerClassBody").innerHTML = buildRows(dt.per_class);
+      document.getElementById("knnPerClassBody").innerHTML = buildRows(knn.per_class);
+
+      document.getElementById("evalChartImg").src = "/static/evaluasi.png?t=" + Date.now();
+    }
+
+    function drawCropCanvas() {
+      if (!loadedImageObj) return;
+      const canvas = document.getElementById("cropCanvas");
+      const ctx = canvas.getContext("2d");
+      const maxW = 460;
+      const scale = Math.min(1, maxW / loadedImageObj.width);
+      canvas.width = Math.round(loadedImageObj.width * scale);
+      canvas.height = Math.round(loadedImageObj.height * scale);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(loadedImageObj, 0, 0, canvas.width, canvas.height);
+
+      if (cropBox) {
+        const [x1, y1, x2, y2] = cropBox;
+        const rx = x1 * canvas.width;
+        const ry = y1 * canvas.height;
+        const rw = (x2 - x1) * canvas.width;
+        const rh = (y2 - y1) * canvas.height;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(
+          loadedImageObj,
+          x1 * loadedImageObj.width, y1 * loadedImageObj.height,
+          (x2 - x1) * loadedImageObj.width, (y2 - y1) * loadedImageObj.height,
+          rx, ry, rw, rh
+        );
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx, ry, rw, rh);
+      }
+    }
+
+    function resetCropBox() {
+      cropBox = null;
+      document.getElementById("cropHint").textContent =
+        "Opsional: seret kotak pada gambar untuk fokus ke 1 ekor ikan.";
+      drawCropCanvas();
+    }
+
+    function loadFilePreview(file) {
+      if (!file) return;
+      selectedFile = file;
+      cropBox = null;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewDataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          loadedImageObj = img;
+          document.getElementById("cropWrap").style.display = "block";
+          resetCropBox();
+        };
+        img.src = previewDataUrl;
+      };
+      reader.readAsDataURL(file);
+      clearAlert("predictAlert");
+    }
+
+    function handleFileSelect(event) {
+      loadFilePreview(event.target.files[0]);
+    }
+
+    // Drag-and-drop upload
+    const dropZone = document.getElementById("uploadDropZone");
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        loadFilePreview(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Interactive ROI selection on canvas
+    const cropCanvas = document.getElementById("cropCanvas");
+    function getCanvasNormPos(evt) {
+      const rect = cropCanvas.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
+      const y = Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height));
+      return { x, y };
+    }
+    cropCanvas.addEventListener("mousedown", (e) => {
+      if (!loadedImageObj) return;
+      isDragging = true;
+      dragStart = getCanvasNormPos(e);
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging || !dragStart) return;
+      const cur = getCanvasNormPos(e);
+      cropBox = [
+        Math.min(dragStart.x, cur.x),
+        Math.min(dragStart.y, cur.y),
+        Math.max(dragStart.x, cur.x),
+        Math.max(dragStart.y, cur.y)
+      ];
+      drawCropCanvas();
+    });
+    window.addEventListener("mouseup", () => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (cropBox && ((cropBox[2] - cropBox[0]) < 0.06 || (cropBox[3] - cropBox[1]) < 0.06)) {
+        resetCropBox();
+      } else if (cropBox) {
+        document.getElementById("cropHint").textContent = "Area fokus aktif (hanya bagian terpilih yang diprediksi).";
+      }
+    });
+
+    function renderBars(containerId, probs, color) {
+      const html = Object.keys(CLASS_LABELS).map((cls) => {
+        const val = probs[cls] ?? 0;
+        return `
+          <div class="bar-wrap">
+            <div class="bar-label">
+              <span>${CLASS_LABELS[cls]}</span>
+              <span><strong>${val}%</strong></span>
+            </div>
+            <div class="bar-bg">
+              <div class="bar-fill" style="width:${val}%; background:${color};"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+      document.getElementById(containerId).innerHTML = html;
+    }
+
+    function appendDemoLog(data) {
+      const body = document.getElementById("demoLogBody");
+      const emptyRow = document.getElementById("demoLogEmpty");
+      if (emptyRow) emptyRow.remove();
+      demoTestCounter += 1;
+
+      const dtText = `${data.decision_tree.predicted_label} (${data.decision_tree.confidence}%)`;
+      const knnText = `${data.knn.predicted_label} (${data.knn.confidence}%)`;
+      const badge = data.sepakat
+        ? '<span class="pill pill-ok">Sepakat</span>'
+        : '<span class="pill pill-warn">Berbeda</span>';
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong>${demoTestCounter}</strong></td>
+        <td>${previewDataUrl ? `<img src="${previewDataUrl}" style="width:48px;height:36px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;">` : "-"}</td>
+        <td>${dtText}</td>
+        <td><strong>${knnText}</strong></td>
+        <td>${badge}</td>
+      `;
+      body.prepend(tr);
+    }
+
+    function clearDemoLog() {
+      demoTestCounter = 0;
+      document.getElementById("demoLogBody").innerHTML =
+        '<tr id="demoLogEmpty"><td colspan="5" style="color:#64748b;">Belum ada pengujian pada sesi ini.</td></tr>';
+    }
+
+    async function predictImage() {
+      clearAlert("predictAlert");
+      if (!selectedFile) {
+        showAlert("predictAlert", "error", "Pilih gambar ikan terlebih dahulu sebelum memprediksi.");
+        return;
+      }
+
+      const btn = document.getElementById("btnPredict");
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+
+      try {
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+        if (cropBox) {
+          formData.append("crop_box", cropBox.map((v) => v.toFixed(4)).join(","));
+        }
+
+        const res = await fetch("/api/predict", { method: "POST", body: formData });
+        const json = await res.json();
+
+        if (!res.ok || json.status !== "success") {
+          showAlert("predictAlert", "error", json.message || "Prediksi gagal.");
+          return;
+        }
+
+        const data = json.data;
+        document.getElementById("predictionResults").style.display = "block";
+
+        const badge = document.getElementById("agreementBadge");
+        badge.innerHTML = data.sepakat
+          ? `<span class="pill pill-ok">Kedua algoritma sepakat: ${data.knn.predicted_label}</span>`
+          : `<span class="pill pill-warn">Hasil Decision Tree dan KNN berbeda (rujuk KNN untuk akurasi lebih tinggi)</span>`;
+
+        document.getElementById("dtPredLabel").textContent =
+          `${data.decision_tree.predicted_label} (${data.decision_tree.confidence}%)`;
+        renderBars("dtBars", data.decision_tree.probabilities, "#2563eb");
+
+        document.getElementById("knnPredLabel").textContent =
+          `${data.knn.predicted_label} (${data.knn.confidence}%)`;
+        renderBars("knnBars", data.knn.probabilities, "#0f766e");
+
+        const s = data.visual_summary;
+        document.getElementById("visualSummaryBox").style.display = "block";
+        document.getElementById("visualSummaryTitle").textContent =
+          `Ringkasan Ekstraksi Fitur (${s.jumlah_fitur} Fitur)`;
+
+        let extraHtml = "";
+        if (s.mode_multi_objek && Array.isArray(s.deteksi_wilayah) && s.deteksi_wilayah.length > 0) {
+          const listStr = s.deteksi_wilayah
+            .map((r) => `Area ${r.region}: ${r.label} (${r.confidence}%)`)
+            .join(" • ");
+          extraHtml = `<br/>Pemindaian Multi-Area: <strong>${listStr}</strong>`;
+        }
+
+        document.getElementById("visualSummaryText").innerHTML = `
+          Dimensi: <strong>${s.dimensi_asli}</strong> (Rasio: ${s.rasio_aspek})<br/>
+          Rata-rata RGB: <strong>(${s.rata_rata_rgb.join(", ")})</strong> • Kecerahan: <strong>${s.kecerahan_persen}%</strong> (${s.kondisi_cahaya})<br/>
+          Kepadatan Tepi: <strong>${s.kepadatan_tepi_persen}%</strong> • Isolasi Latar: <strong>${s.latar_terisolasi ? "Aktif" : "Penuh"}</strong>${extraHtml}
+        `;
+
+        appendDemoLog(data);
+      } catch (err) {
+        showAlert("predictAlert", "error", "Gagal menghubungi server: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Prediksi dengan Decision Tree & KNN";
+      }
+    }
+
+    async function toggleWebcam() {
+      const box = document.getElementById("cameraBox");
+      const video = document.getElementById("webcamVideo");
+      if (webcamStream) {
+        webcamStream.getTracks().forEach((t) => t.stop());
+        webcamStream = null;
+        box.style.display = "none";
+        return;
+      }
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+        video.srcObject = webcamStream;
+        box.style.display = "block";
+      } catch (err) {
+        showAlert("predictAlert", "error", "Kamera tidak dapat diakses: " + err.message);
+      }
+    }
+
+    function captureWebcamPhoto() {
+      const video = document.getElementById("webcamVideo");
+      if (!video || !video.videoWidth) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      canvas.toBlob((blob) => {
+        const file = new File([blob], "kamera_capture.jpg", { type: "image/jpeg" });
+        loadFilePreview(file);
+        toggleWebcam();
+      }, "image/jpeg", 0.92);
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>
