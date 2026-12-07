@@ -1,6 +1,10 @@
 flask
 gunicorn
+matplotlib
 numpy
 onnxruntime
+opencv-python-headless
+pandas
 pillow
 scikit-learn
+seaborn
